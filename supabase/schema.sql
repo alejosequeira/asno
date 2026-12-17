@@ -90,3 +90,8 @@ create policy "own tasks" on public.tasks
 drop policy if exists "own comments" on public.comments;
 create policy "own comments" on public.comments
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Permisos de la API (RLS sigue limitando a cada usuario a lo suyo)
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.projects, public.tasks, public.comments to authenticated;
+grant all on public.projects, public.tasks, public.comments to service_role;
