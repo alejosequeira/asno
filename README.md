@@ -86,3 +86,15 @@ npm run dev
 - El plan gratuito de Supabase **pausa el proyecto después de 7 días sin uso**. Si pasa, entrás al dashboard de Supabase y lo reactivás con un click. Usándola seguido no pasa.
 - La seguridad de los datos la da Postgres (Row Level Security): cada usuario solo ve lo suyo. El endpoint MCP usa la service key y siempre filtra por `OWNER_USER_ID`.
 - Al borrar un proyecto, sus pendientes no se borran: vuelven a la bandeja de entrada.
+
+---
+
+## Widget para iPhone (Scriptable, gratis)
+
+1. En Vercel agregá la variable `WIDGET_SECRET` (una cadena larga al azar, **distinta** de `MCP_SECRET`) y hacé Redeploy. Este secreto solo permite **leer**.
+2. Instalá **Scriptable** desde el App Store.
+3. En Scriptable: **+** → pegá el contenido de [`widget/Pendientes.js`](widget/Pendientes.js) → nombre `Pendientes`.
+4. Ejecutalo una vez (▶︎): te pide el `WIDGET_SECRET` y lo guarda en el Keychain del iPhone.
+5. Pantalla de inicio → mantener apretado → **Editar → Agregar widget → Scriptable** (mediano o grande) → mantenelo apretado → **Editar widget** → Script: `Pendientes`.
+
+Muestra pendientes abiertos de prioridad alta y los que vencen en los próximos 7 días (los vencidos en rojo). Se actualiza cada ~30 min (iOS decide el momento exacto). Tocar el widget abre la app.
