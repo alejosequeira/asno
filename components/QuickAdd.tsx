@@ -157,8 +157,8 @@ export default function QuickAdd({
             onChange={(e) => setArea(e.target.value as Area)}
             title="Área"
           >
-            <option value="work">{AREA_LABEL.work}</option>
             <option value="personal">{AREA_LABEL.personal}</option>
+            <option value="work">{AREA_LABEL.work}</option>
           </select>
         )}
         <button

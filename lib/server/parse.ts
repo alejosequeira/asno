@@ -177,7 +177,7 @@ export function parseWithRules(text: string, projects: ProjectRef[], today = tod
       priority,
       due_date: due,
       project_id: project?.id ?? null,
-      area: project?.area ?? area ?? "work",
+      area: project?.area ?? area ?? "personal",
     },
   ];
 }
@@ -226,7 +226,7 @@ Reglas:
 - Fechas relativas ("mañana", "el viernes", "fin de mes", "el 20") → fecha absoluta YYYY-MM-DD, siempre futura o de hoy. Sin fecha → null.
 - Prioridad: "urgente", "importante", "cuanto antes" → alta; "cuando pueda", "sin apuro" → baja; si no dice → media.
 - Proyecto: elegí el de la lista que mejor coincida con lo que nombró (tolerá errores de transcripción). Si no nombra ninguno o no hay coincidencia clara → null. Nunca inventes ids.
-- Área: la del proyecto elegido; si no hay proyecto, "personal" si es algo de la vida personal (casa, salud, compras, familia), si no "laboral".
+- Área: la del proyecto elegido. Si no hay proyecto: "laboral" solo si dice trabajo/laboral o es claramente de su trabajo (Coinspect, wallets, clientes, reuniones de trabajo); en cualquier otro caso "personal".
 - Título corto, sin la fecha, la prioridad ni el proyecto. Mantené nombres propios y términos técnicos como los dijo.
 Proyectos:
 ${list}`;
@@ -265,7 +265,7 @@ ${list}`;
         priority: (r.priority === "alta" ? 1 : r.priority === "baja" ? 3 : 2) as 1 | 2 | 3,
         due_date: due,
         project_id,
-        area: project?.area ?? (r.area === "personal" ? "personal" : "work"),
+        area: project?.area ?? (r.area === "laboral" ? "work" : "personal"),
       };
     })
     .filter((t) => t.title);

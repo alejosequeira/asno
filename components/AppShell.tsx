@@ -63,7 +63,7 @@ export default function AppShell({ userEmail }: { userEmail: string }) {
       : project?.name ?? "";
 
   const defaultArea: Area =
-    view.kind === "area" ? view.area : project ? project.area : "work";
+    view.kind === "area" ? view.area : project ? project.area : "personal";
 
   const selected = selectedId ? store.tasks.find((t) => t.id === selectedId) : undefined;
 

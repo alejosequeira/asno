@@ -197,7 +197,7 @@ export const TOOLS = [
   {
     name: "add_task",
     description:
-      "Anota un pendiente nuevo. Si no se indica proyecto queda en la bandeja de entrada del área indicada (laboral por defecto). Para una subtarea pasá parent_task_id.",
+      "Anota un pendiente nuevo. Si no se indica proyecto queda en la bandeja de entrada del área indicada (personal por defecto; laboral si es claramente de trabajo). Para una subtarea pasá parent_task_id.",
     inputSchema: {
       type: "object",
       properties: {
@@ -369,7 +369,7 @@ export async function callTool(name: string, args: Json): Promise<unknown> {
       const title = str(args, "title", true)!;
       const parentId = str(args, "parent_task_id");
       let project_id: string | null = null;
-      let area: "work" | "personal" = parseArea(str(args, "area")) ?? "work";
+      let area: "work" | "personal" = parseArea(str(args, "area")) ?? "personal";
       let priority = parsePriority(str(args, "priority")) ?? 2;
       if (parentId) {
         const parent = await getTaskRow(parentId);
