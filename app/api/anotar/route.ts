@@ -83,7 +83,8 @@ export async function POST(req: Request) {
 
   if (preview) {
     const msg = describe(tasks, projects as ProjectRef[], today).replace(/^Anotado: |^Anoté /, (m) => (m.startsWith("Anotado") ? "Voy a anotar: " : "Voy a anotar "));
-    return reply(format, 200, `${msg} ¿Lo guardo? Si algo está mal, corregí el texto.`, { engine, ai_error: aiError, preview: tasks, heard: text });
+    const why = engine === "rules" ? ` [sin IA: ${aiError ?? "motivo desconocido"}]` : "";
+    return reply(format, 200, `${msg} ¿Lo guardo? Si algo está mal, corregí el texto.${why}`, { engine, ai_error: aiError, preview: tasks, heard: text });
   }
 
   const rows = tasks.map((t) => ({
