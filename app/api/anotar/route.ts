@@ -7,6 +7,7 @@ import { describe, parseTasks, todayAR, type ProjectRef } from "@/lib/server/par
 //   Auth: header  x-anotar-secret: <ANOTAR_SECRET>   (atajo de Siri)
 //      o  header  Authorization: Bearer <token de sesión de Supabase>   (botón de micrófono de la app)
 //   ?format=text → responde solo la frase de confirmación (para que Siri la lea)
+//   ?preview=1   → interpreta y describe lo que anotaría, pero no guarda nada
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,9 @@ function reply(format: string | null, status: number, message: string, extra: Re
 }
 
 export async function POST(req: Request) {
-  const format = new URL(req.url).searchParams.get("format");
+  const params = new URL(req.url).searchParams;
+  const format = params.get("format");
+  const preview = params.get("preview") === "1";
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const owner = process.env.OWNER_USER_ID;
@@ -77,6 +80,11 @@ export async function POST(req: Request) {
   // Si se dictó desde la vista de un proyecto y no nombró otro, va a ese proyecto.
   const def = defaultProjectId ? (projects as ProjectRef[]).find((p) => p.id === defaultProjectId) : undefined;
   if (def) for (const t of tasks) if (!t.project_id) { t.project_id = def.id; t.area = def.area; }
+
+  if (preview) {
+    const msg = describe(tasks, projects as ProjectRef[], today).replace(/^Anotado: |^Anoté /, (m) => (m.startsWith("Anotado") ? "Voy a anotar: " : "Voy a anotar "));
+    return reply(format, 200, `${msg} ¿Lo guardo? Si algo está mal, corregí el texto.`, { engine, preview: tasks, heard: text });
+  }
 
   const rows = tasks.map((t) => ({
     user_id: owner,
