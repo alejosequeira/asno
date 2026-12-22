@@ -98,3 +98,27 @@ npm run dev
 5. Pantalla de inicio → mantener apretado → **Editar → Agregar widget → Scriptable** (mediano o grande) → mantenelo apretado → **Editar widget** → Script: `Pendientes`.
 
 Muestra pendientes abiertos de prioridad alta y los que vencen en los próximos 7 días (los vencidos en rojo). Se actualiza cada ~30 min (iOS decide el momento exacto). Tocar el widget abre la app.
+
+---
+
+## Anotar con la voz y con IA
+
+La app entiende frases en castellano ("revisar pesos del AHP el viernes, urgente, proyecto ranking") y saca fecha, prioridad, proyecto y área. Si dictás varias cosas juntas, crea un pendiente por cada una.
+
+- **IA:** usa Claude Haiku 5.5 si está configurada `ANTHROPIC_API_KEY` (cuesta centavos por mes). Sin key, o si la API falla, usa reglas simples.
+- **En la app:** 🎤 para dictar (Chrome en compu) o ✨ para mandar a la IA lo que escribiste (sirve con el micrófono del teclado del iPhone).
+- **Siri:** endpoint `POST /api/anotar?format=text` con header `x-anotar-secret` y cuerpo JSON `{"text": "..."}`. Responde la frase de confirmación para que Siri la lea.
+
+Variables nuevas en Vercel: `ANTHROPIC_API_KEY`, `ANOTAR_SECRET` (largo, al azar, distinto de los otros).
+
+### Atajo de Siri "Anotar pendiente"
+1. App **Atajos** → **+** → nombre: `Anotar pendiente`.
+2. Acción **Pedir datos** → tipo Texto → pregunta: `¿Qué querés anotar?`
+3. Acción **Obtener contenido de URL**:
+   - URL: `https://asno-ten.vercel.app/api/anotar?format=text`
+   - Método: **POST**
+   - Encabezados: `x-anotar-secret` = tu `ANOTAR_SECRET`
+   - Cuerpo: **JSON** → campo `text` (Texto) = variable **Datos proporcionados**
+4. Acción **Mostrar resultado** → elegí la variable **Contenido de la URL**.
+
+Uso: "Oye Siri, anotar pendiente". También se puede poner en la pantalla de bloqueo, el Centro de control o el botón de acción (iOS 18+).
