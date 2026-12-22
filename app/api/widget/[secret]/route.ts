@@ -27,7 +27,7 @@ function addDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ secret: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ secret: string }> }) {
   const { secret } = await ctx.params;
   if (!authorized(secret)) return new Response("Not found", { status: 404 });
 
@@ -40,7 +40,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ secret: string
   const [tasksRes, projRes] = await Promise.all([
     sb
       .from("tasks")
-      .select("id,title,priority,due_date,project_id,area")
+      .select("id,title,priority,due_date,project_id,area,created_at")
       .eq("user_id", owner)
       .eq("done", false)
       .is("parent_task_id", null),
@@ -54,14 +54,25 @@ export async function GET(_req: Request, ctx: { params: Promise<{ secret: string
   const today = todayAR();
   const limit = addDays(today, 7);
 
-  const relevant = tasksRes.data
-    .filter((t) => t.priority === 1 || (t.due_date && t.due_date <= limit))
+  const onlyArea = new URL(req.url).searchParams.get("area"); // "personal" | "work" | null
+  const areaOf = (t: { project_id: string | null; area: string | null }) =>
+    (t.project_id ? projects.get(t.project_id)?.area : undefined) ?? t.area ?? "personal";
+
+  // Urgencia: 0 = vencido o vence en 7 días, 1 = prioridad alta sin fecha cercana, 2 = el resto.
+  const bucket = (t: { due_date: string | null; priority: number }) =>
+    t.due_date && t.due_date <= limit ? 0 : t.priority === 1 ? 1 : 2;
+
+  const open = tasksRes.data.filter((t) => !onlyArea || areaOf(t) === onlyArea);
+  const relevant = open
     .sort(
       (a, b) =>
-        (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
+        bucket(a) - bucket(b) ||
+        (bucket(a) === 0 ? a.due_date!.localeCompare(b.due_date!) : 0) ||
         a.priority - b.priority ||
-        a.title.localeCompare(b.title)
+        (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
+        a.created_at.localeCompare(b.created_at)
     )
+    .slice(0, 30)
     .map((t) => {
       const p = t.project_id ? projects.get(t.project_id) : undefined;
       return {
@@ -69,12 +80,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ secret: string
         priority: t.priority,
         due_date: t.due_date,
         overdue: !!t.due_date && t.due_date < today,
-        area: p?.area ?? t.area ?? "work",
+        area: areaOf(t),
         project: p?.name ?? null,
       };
     });
 
-  const openTotal = tasksRes.data.length;
+  const openTotal = open.length;
   return Response.json(
     { today, open_total: openTotal, items: relevant },
     { headers: { "Cache-Control": "no-store" } }

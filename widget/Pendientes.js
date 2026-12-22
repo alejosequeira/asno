@@ -1,9 +1,12 @@
 // Pendientes — widget para Scriptable (iOS)
+// Funciona en la pantalla de inicio (pequeño, mediano, grande) y en la pantalla bloqueada
+// (rectangular, en línea y circular).
+//
 // 1. Instalá Scriptable desde el App Store.
 // 2. Creá un script nuevo, pegá todo esto y ponele de nombre "Pendientes".
 // 3. Ejecutalo una vez desde Scriptable: te pide el secreto del widget y lo guarda en el Keychain.
-// 4. En la pantalla de inicio: agregá un widget de Scriptable (mediano o grande),
-//    mantenelo apretado → Editar widget → Script: "Pendientes".
+// 4. Agregá el widget de Scriptable donde quieras, mantenelo apretado → Editar widget → Script: "Pendientes".
+//    Opcional, en "Parameter": escribí  personal  o  laboral  para ver solo esa área.
 
 const APP_URL = "https://asno-ten.vercel.app";
 const KEY = "pendientes_widget_secret";
@@ -17,6 +20,16 @@ const C = {
   mid: Color.dynamic(new Color("#c98a12"), new Color("#e0ac45")),
   low: Color.dynamic(new Color("#8a8a84"), new Color("#7d7d77")),
 };
+
+const family = config.widgetFamily || "large";
+const isLock = family.startsWith("accessory");
+
+function areaParam() {
+  const p = String(args.widgetParameter || "").trim().toLowerCase();
+  if (p.startsWith("pers")) return "personal";
+  if (p.startsWith("lab") || p.startsWith("trab") || p === "work") return "work";
+  return null;
+}
 
 async function getSecret() {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
@@ -36,15 +49,17 @@ async function getSecret() {
 function dueText(iso, today) {
   const ms = (s) => new Date(`${s}T12:00:00Z`).getTime();
   const diff = Math.round((ms(iso) - ms(today)) / 86400000);
-  if (diff < 0) return diff === -1 ? "ayer" : `hace ${-diff} d`;
+  if (diff < 0) return diff === -1 ? "ayer" : `-${-diff}d`;
   if (diff === 0) return "hoy";
-  if (diff === 1) return "mañana";
-  const days = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-  return days[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+  if (diff === 1) return "mañ";
+  if (diff < 7) return ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][new Date(`${iso}T12:00:00Z`).getUTCDay()];
+  return `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 }
 
 async function load(secret) {
-  const req = new Request(`${APP_URL}/api/widget/${encodeURIComponent(secret)}`);
+  const area = areaParam();
+  const url = `${APP_URL}/api/widget/${encodeURIComponent(secret)}${area ? `?area=${area}` : ""}`;
+  const req = new Request(url);
   req.timeoutInterval = 15;
   const raw = await req.loadString();
   const status = req.response.statusCode;
@@ -59,7 +74,67 @@ async function load(secret) {
   return data;
 }
 
-function build(data, errorMsg) {
+// ── Pantalla bloqueada ──────────────────────────────────────
+
+function buildLock(data, errorMsg) {
+  const w = new ListWidget();
+  w.url = APP_URL;
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+
+  if (family === "accessoryCircular") {
+    w.addAccessoryWidgetBackground = true;
+    const n = w.addText(errorMsg ? "!" : String(data.open_total));
+    n.font = Font.boldRoundedSystemFont(22);
+    n.centerAlignText();
+    const l = w.addText("pend.");
+    l.font = Font.systemFont(10);
+    l.centerAlignText();
+    return w;
+  }
+
+  if (family === "accessoryInline") {
+    const first = data && data.items[0];
+    const t = w.addText(
+      errorMsg ? "Pendientes: error" : first ? `☐ ${data.open_total} · ${first.title}` : "☑ Nada pendiente"
+    );
+    t.font = Font.systemFont(12);
+    return w;
+  }
+
+  // accessoryRectangular: título + 3 pendientes
+  if (errorMsg) {
+    const e = w.addText(errorMsg);
+    e.font = Font.systemFont(12);
+    e.minimumScaleFactor = 0.7;
+    return w;
+  }
+  const head = w.addText(`Pendientes · ${data.open_total}`);
+  head.font = Font.boldSystemFont(12);
+  if (!data.items.length) {
+    const ok = w.addText("Nada pendiente 🎉");
+    ok.font = Font.systemFont(12);
+  }
+  for (const it of data.items.slice(0, 3)) {
+    const row = w.addStack();
+    row.spacing = 4;
+    const mark = row.addText(it.overdue ? "!" : it.priority === 1 ? "•" : "·");
+    mark.font = Font.boldSystemFont(12);
+    const title = row.addText(it.title);
+    title.font = Font.systemFont(12);
+    title.lineLimit = 1;
+    if (it.due_date) {
+      row.addSpacer(2);
+      const d = row.addText(dueText(it.due_date, data.today));
+      d.font = Font.mediumSystemFont(11);
+      d.textOpacity = 0.7;
+    }
+  }
+  return w;
+}
+
+// ── Pantalla de inicio ──────────────────────────────────────
+
+function buildHome(data, errorMsg) {
   const w = new ListWidget();
   w.backgroundColor = C.bg;
   w.url = APP_URL;
@@ -68,13 +143,14 @@ function build(data, errorMsg) {
 
   const head = w.addStack();
   head.centerAlignContent();
-  const t = head.addText("Pendientes");
+  const area = areaParam();
+  const t = head.addText(area === "personal" ? "Personal" : area === "work" ? "Laboral" : "Pendientes");
   t.font = Font.boldSystemFont(14);
   t.textColor = C.accent;
   head.addSpacer();
   if (data) {
-    const n = head.addText(`${data.open_total} abiertos`);
-    n.font = Font.systemFont(11);
+    const n = head.addText(`${data.open_total}`);
+    n.font = Font.boldSystemFont(14);
     n.textColor = C.muted;
   }
   w.addSpacer(6);
@@ -87,12 +163,11 @@ function build(data, errorMsg) {
     return w;
   }
 
-  const family = config.widgetFamily || "large";
-  const max = family === "large" || family === "extraLarge" ? 9 : family === "small" ? 3 : 4;
+  const max = family === "large" || family === "extraLarge" ? 9 : family === "small" ? 4 : 4;
   const items = data.items.slice(0, max);
 
   if (!items.length) {
-    const ok = w.addText("Nada urgente 🎉");
+    const ok = w.addText("Nada pendiente 🎉");
     ok.font = Font.systemFont(13);
     ok.textColor = C.muted;
   }
@@ -105,17 +180,19 @@ function build(data, errorMsg) {
     dot.font = Font.systemFont(8);
     dot.textColor = it.priority === 1 ? C.high : it.priority === 2 ? C.mid : C.low;
     const title = row.addText(it.title);
-    title.font = Font.systemFont(13);
+    title.font = Font.systemFont(family === "small" ? 12 : 13);
     title.textColor = C.text;
     title.lineLimit = 1;
     row.addSpacer();
-    if (it.due_date && family !== "small") {
+    if (it.due_date) {
       const d = row.addText(dueText(it.due_date, data.today));
       d.font = Font.mediumSystemFont(11);
       d.textColor = it.overdue ? C.high : C.accent;
     }
     if (family === "large" || family === "extraLarge") {
-      const meta = w.addText(`   ${it.area === "personal" ? "Personal" : "Laboral"}${it.project ? " · " + it.project : ""}`);
+      const meta = w.addText(
+        `   ${it.area === "work" ? "Laboral" : "Personal"}${it.project ? " · " + it.project : ""}`
+      );
       meta.font = Font.systemFont(10);
       meta.textColor = C.muted;
       meta.lineLimit = 1;
@@ -123,7 +200,7 @@ function build(data, errorMsg) {
     w.addSpacer(4);
   }
 
-  const more = data.items.length - items.length;
+  const more = data.open_total - items.length;
   if (more > 0) {
     const m = w.addText(`+${more} más`);
     m.font = Font.systemFont(11);
@@ -133,16 +210,19 @@ function build(data, errorMsg) {
   return w;
 }
 
+// ── Main ────────────────────────────────────────────────────
+
+const build = isLock ? buildLock : buildHome;
 const secret = await getSecret();
 let widget;
 if (!secret) {
-  widget = build(null, "Abrí Scriptable y ejecutá el script para cargar el secreto.");
+  widget = build(null, "Abrí Scriptable y ejecutá el script.");
 } else {
   try {
     widget = build(await load(secret), null);
   } catch (e) {
     if (String(e.message).includes("inválido") && !config.runsInWidget) Keychain.remove(KEY);
-    widget = build(null, `No se pudo cargar: ${e.message}`);
+    widget = build(null, isLock ? "Pendientes: error" : `No se pudo cargar: ${e.message}`);
   }
 }
 
