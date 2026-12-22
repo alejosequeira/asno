@@ -83,6 +83,26 @@ function cleanTitle(s: string): string {
 
 // ── Reglas ──────────────────────────────────────────────────
 
+/** Palabras que indican que algo es de trabajo (si no se nombra proyecto ni área). */
+export const WORK_HINTS = [
+  "checks json", "checks", "checklist", "wizard", "wsr", "ranking", "coinspect", "wallet", "wallets", "dapp",
+  "testing dapp", "ahp", "pr", "pull request", "deploy", "repo", "github", "merge", "commit", "bug", "issue",
+  "julian", "matias", "sebas", "standup", "daily", "reunion", "meeting", "cliente", "clientes", "informe",
+  "reporte", "auditoria", "audit", "benchmark", "kinetic", "daixa", "freelance", "factura", "presupuesto para",
+];
+
+function looksLikeWork(text: string): boolean {
+  const n = ` ${norm(text)} `;
+  return WORK_HINTS.some((h) => n.includes(` ${h} `));
+}
+
+/** Arregla cosas típicas del dictado: "checks punto json" → "checks.json". */
+export function fixDictation(text: string): string {
+  return text
+    .replace(/\s+punto\s+(json|js|ts|tsx|md|csv|pdf|com|ar|io|app|dev|py|sol)\b/gi, ".$1")
+    .replace(/\s+(guion|guión)\s+bajo\s+/gi, "_");
+}
+
 /** Busca un proyecto mencionado en la frase. Devuelve el proyecto y el fragmento a quitar. */
 function findProject(text: string, projects: ProjectRef[]): { project?: ProjectRef; cut?: RegExp } {
   const active = projects.filter((p) => !p.archived);
@@ -102,6 +122,7 @@ function findProject(text: string, projects: ProjectRef[]): { project?: ProjectR
 }
 
 export function parseWithRules(text: string, projects: ProjectRef[], today = todayAR()): ParsedTask[] {
+  text = fixDictation(text);
   let t = ` ${text.trim()} `;
   let priority: 1 | 2 | 3 = 2;
   let due: string | null = null;
@@ -177,7 +198,7 @@ export function parseWithRules(text: string, projects: ProjectRef[], today = tod
       priority,
       due_date: due,
       project_id: project?.id ?? null,
-      area: project?.area ?? area ?? "personal",
+      area: project?.area ?? area ?? (looksLikeWork(text) ? "work" : "personal"),
     },
   ];
 }
@@ -226,7 +247,8 @@ Reglas:
 - Fechas relativas ("mañana", "el viernes", "fin de mes", "el 20") → fecha absoluta YYYY-MM-DD, siempre futura o de hoy. Sin fecha → null.
 - Prioridad: "urgente", "importante", "cuanto antes" → alta; "cuando pueda", "sin apuro" → baja; si no dice → media.
 - Proyecto: elegí el de la lista que mejor coincida con lo que nombró (tolerá errores de transcripción). Si no nombra ninguno o no hay coincidencia clara → null. Nunca inventes ids.
-- Área: la del proyecto elegido. Si no hay proyecto: "laboral" solo si dice trabajo/laboral o es claramente de su trabajo (Coinspect, wallets, clientes, reuniones de trabajo); en cualquier otro caso "personal".
+- Área: la del proyecto elegido. Si no hay proyecto: "laboral" si dice trabajo/laboral o es de su trabajo. Alejos es analista de seguridad en Coinspect (wallets, Wallet Security Ranking/WSR, checks.json, testing dApp, wizard, AHP, PRs, deploys, repos, informes, reuniones; compañeros Julián, Matías, Sebas) y hace desarrollo web freelance para clientes. En cualquier otro caso "personal".
+- El dictado de Siri escribe "punto json" en vez de ".json": corregilo en el título (checks.json, README.md, etc.).
 - Título corto, sin la fecha, la prioridad ni el proyecto. Mantené nombres propios y términos técnicos como los dijo.
 Proyectos:
 ${list}`;
@@ -245,7 +267,7 @@ ${list}`;
       system,
       tools: [TOOL],
       tool_choice: { type: "tool", name: TOOL.name },
-      messages: [{ role: "user", content: text }],
+      messages: [{ role: "user", content: fixDictation(text) }],
     }),
     signal: AbortSignal.timeout(15000),
   });
