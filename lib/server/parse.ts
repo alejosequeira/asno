@@ -266,7 +266,6 @@ ${list}`;
     body: JSON.stringify({
       model: MODEL,
       max_tokens: 1024,
-      temperature: 0,
       system,
       tools: [TOOL],
       tool_choice: { type: "tool", name: TOOL.name },
