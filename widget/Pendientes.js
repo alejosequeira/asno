@@ -6,6 +6,8 @@
 // 2. Creá un script nuevo, pegá todo esto y ponele de nombre "Pendientes".
 // 3. Ejecutalo una vez desde Scriptable: te pide el secreto del widget y lo guarda en el Keychain.
 // 4. Agregá el widget de Scriptable donde quieras, mantenelo apretado → Editar widget → Script: "Pendientes".
+// 5. (Recomendado) Al final del atajo "Pizarrón" agregá la acción de Scriptable "Run Script" → Pendientes,
+//    con "Run In App" desactivado: así el widget se refresca apenas anotás algo.
 //    Opcional, en "Parameter": escribí  personal  o  laboral  para ver solo esa área.
 
 const APP_URL = "https://asno-ten.vercel.app";
@@ -226,6 +228,12 @@ if (!secret) {
   }
 }
 
-if (config.runsInWidget) Script.setWidget(widget);
-else await widget.presentLarge();
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else if (config.runsInApp) {
+  await widget.presentLarge();
+} else {
+  // Ejecutado desde Atajos (paso final del atajo Pizarrón): solo sirve para que iOS refresque el widget.
+  Script.setShortcutOutput("ok");
+}
 Script.complete();

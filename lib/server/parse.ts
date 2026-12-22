@@ -99,6 +99,7 @@ function looksLikeWork(text: string): boolean {
 /** Arregla cosas típicas del dictado: "checks punto json" → "checks.json". */
 export function fixDictation(text: string): string {
   return text
+    .replace(/\b(chex|checks?|chequs|cheques?)[\s.]+(jason|jeison|yeison|json)\b/gi, "checks.json")
     .replace(/\s+punto\s+(json|js|ts|tsx|md|csv|pdf|com|ar|io|app|dev|py|sol)\b/gi, ".$1")
     .replace(/\s+(guion|guión)\s+bajo\s+/gi, "_");
 }
