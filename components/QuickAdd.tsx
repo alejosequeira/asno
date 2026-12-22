@@ -90,7 +90,9 @@ export default function QuickAdd({
       });
       const json = await res.json().catch(() => ({ message: "Respuesta inesperada del servidor." }));
       if (!res.ok) throw new Error(json.message);
-      setToast({ msg: json.engine === "rules" ? `${json.message} (sin IA)` : json.message });
+      setToast({
+        msg: json.engine === "rules" ? `${json.message} (sin IA: ${json.ai_error ?? "motivo desconocido"})` : `${json.message} ✨`,
+      });
       setText("");
       await store.reload();
     } catch (err) {

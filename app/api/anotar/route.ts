@@ -76,14 +76,14 @@ export async function POST(req: Request) {
   if (pErr) return reply(format, 500, "No pude leer tus proyectos.");
 
   const today = todayAR();
-  const { tasks, engine } = await parseTasks(text, projects as ProjectRef[], today);
+  const { tasks, engine, aiError } = await parseTasks(text, projects as ProjectRef[], today);
   // Si se dictó desde la vista de un proyecto y no nombró otro, va a ese proyecto.
   const def = defaultProjectId ? (projects as ProjectRef[]).find((p) => p.id === defaultProjectId) : undefined;
   if (def) for (const t of tasks) if (!t.project_id) { t.project_id = def.id; t.area = def.area; }
 
   if (preview) {
     const msg = describe(tasks, projects as ProjectRef[], today).replace(/^Anotado: |^Anoté /, (m) => (m.startsWith("Anotado") ? "Voy a anotar: " : "Voy a anotar "));
-    return reply(format, 200, `${msg} ¿Lo guardo? Si algo está mal, corregí el texto.`, { engine, preview: tasks, heard: text });
+    return reply(format, 200, `${msg} ¿Lo guardo? Si algo está mal, corregí el texto.`, { engine, ai_error: aiError, preview: tasks, heard: text });
   }
 
   const rows = tasks.map((t) => ({
@@ -98,5 +98,5 @@ export async function POST(req: Request) {
   const { data: created, error } = await sb.from("tasks").insert(rows).select("id,title");
   if (error) return reply(format, 500, "No pude guardar el pendiente. Probá de nuevo.");
 
-  return reply(format, 200, describe(tasks, projects as ProjectRef[], today), { engine, created, heard: text });
+  return reply(format, 200, describe(tasks, projects as ProjectRef[], today), { engine, ai_error: aiError, created, heard: text });
 }

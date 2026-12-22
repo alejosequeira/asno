@@ -22,6 +22,8 @@ export interface ParsedTask {
 export interface ParseResult {
   tasks: ParsedTask[];
   engine: "ai" | "rules";
+  /** Por qué no se usó la IA (si no se usó). */
+  aiError?: string;
 }
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
@@ -298,15 +300,17 @@ ${list}`;
 }
 
 export async function parseTasks(text: string, projects: ProjectRef[], today = todayAR()): Promise<ParseResult> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  let aiError = "falta ANTHROPIC_API_KEY en Vercel";
   if (apiKey) {
     try {
       return { tasks: await parseWithAI(text, projects, today, apiKey), engine: "ai" };
     } catch (e) {
       console.error("parseWithAI falló, uso reglas:", e);
+      aiError = String((e as Error).message || e).slice(0, 220);
     }
   }
-  return { tasks: parseWithRules(text, projects, today), engine: "rules" };
+  return { tasks: parseWithRules(text, projects, today), engine: "rules", aiError };
 }
 
 /** Frase corta para que Siri la lea en voz alta. */
